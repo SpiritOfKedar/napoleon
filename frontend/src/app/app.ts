@@ -1,5 +1,6 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, inject, viewChild } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationCancel, NavigationError, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MediaStore } from './core/media-store';
 import { ThemeService } from './core/theme';
 import { formatDuration } from './core/time';
@@ -157,8 +158,11 @@ export class App {
 
   private readonly nav = viewChild.required<ElementRef<HTMLElement>>('nav');
   private readonly thumb = viewChild.required<ElementRef<HTMLElement>>('thumb');
-  private frame = 0;
+  private pending = false;
   private animateNext = false;
+  private targetUrl: string | null = null;
+  /** Where the thumb was last put, to tell a real move from a repeat. */
+  private placed = '';
   private liftTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -166,6 +170,18 @@ export class App {
     this.store.refresh();
 
     const destroyRef = inject(DestroyRef);
+    // Move as soon as a navigation starts, not when it ends: the first visit to a page waits for
+    // its code to load, and a tab should answer the tap. If the navigation doesn't happen after
+    // all, the highlight goes back to the tab that is still active.
+    inject(Router)
+      .events.pipe(takeUntilDestroyed())
+      .subscribe((e) => {
+        if (e instanceof NavigationStart) {
+          this.placeThumb(true, e.url);
+        } else if (e instanceof NavigationCancel || e instanceof NavigationError) {
+          this.placeThumb(true);
+        }
+      });
     afterNextRender(() => {
       if (typeof ResizeObserver === 'undefined') {
         return; // jsdom
@@ -176,27 +192,41 @@ export class App {
       resize.observe(this.nav().nativeElement);
       destroyRef.onDestroy(() => {
         resize.disconnect();
-        cancelAnimationFrame(this.frame);
         clearTimeout(this.liftTimer);
       });
     });
   }
 
   /**
-   * Moves the highlight under the active tab, or fades it out when no tab is active (the player).
-   * The tabs report becoming active and inactive one by one, so the move waits a frame and then
-   * looks at where the active class ended up.
+   * Moves the highlight under the tab for `url` (a navigation that has just started), or else
+   * under the active tab; it fades out when there is none (the player). Calls in one task are
+   * gathered into one move (a microtask, so it doesn't wait for the next frame): the tabs report
+   * becoming active and inactive one at a time.
    */
-  placeThumb(animate: boolean): void {
+  placeThumb(animate: boolean, url?: string): void {
     this.animateNext ||= animate;
-    cancelAnimationFrame(this.frame);
-    this.frame = requestAnimationFrame(() => {
+    if (url !== undefined) {
+      this.targetUrl = url;
+    } else if (animate) {
+      this.targetUrl = null; // a tab changed state, or a navigation fell through: trust .active
+    }
+    if (this.pending) {
+      return;
+    }
+    this.pending = true;
+    queueMicrotask(() => {
+      this.pending = false;
       const nav = this.nav().nativeElement;
       const thumb = this.thumb().nativeElement;
       const animated = this.animateNext;
+      const path = this.targetUrl?.split(/[?#]/)[0];
       this.animateNext = false;
+      this.targetUrl = null;
 
-      const tab = nav.querySelector<HTMLElement>('a.active');
+      const tab = path !== undefined
+        ? Array.from(nav.querySelectorAll<HTMLElement>('a')).find((a) => a.getAttribute('href') === path)
+        : nav.querySelector<HTMLElement>('a.active');
+      const shown = thumb.classList.contains('shown');
       if (!tab) {
         thumb.classList.remove('shown');
         return;
@@ -204,7 +234,12 @@ export class App {
       // Bounding boxes, not offsetLeft/Top: those round to whole pixels.
       const n = nav.getBoundingClientRect();
       const t = tab.getBoundingClientRect();
-      const slide = animated && thumb.classList.contains('shown');
+      const place = `${t.left - n.left}px ${t.top - n.top}px ${t.width}px ${t.height}px`;
+      if (shown && place === this.placed) {
+        return; // already there (the navigation that moved it has just finished)
+      }
+      this.placed = place;
+      const slide = animated && shown;
       thumb.classList.toggle('instant', !slide);
       thumb.style.translate = `${t.left - n.left}px ${t.top - n.top}px`;
       thumb.style.width = `${t.width}px`;

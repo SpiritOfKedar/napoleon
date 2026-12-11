@@ -145,6 +145,9 @@ curl -H "Content-Type: application/json" -d '{"texts":["hello world"]}' http://l
    contain the query's words, becomes `startSec`, so playback lands on the moment it was said.
    Overlapping chunks that point at the same sentence are de-duplicated.
 
+The reranker is nearly all of a search's time (~0.6 s for 30 candidates on a 4-core CPU), so it never
+sees more than `SEARCH_CANDIDATES` chunks, and results are cached per query until the index changes.
+
 ## Configuration
 
 Everything is set through environment variables; see `.env.example` for the full list with comments.

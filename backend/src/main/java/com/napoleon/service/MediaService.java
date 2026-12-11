@@ -33,13 +33,15 @@ public class MediaService {
     private final TranscriptSegmentRepository segmentRepo;
     private final MediaStorage storage;
     private final MediaProcessingService processing;
+    private final SearchCache searchCache;
 
     public MediaService(MediaFileRepository mediaRepo, TranscriptSegmentRepository segmentRepo,
-                        MediaStorage storage, MediaProcessingService processing) {
+                        MediaStorage storage, MediaProcessingService processing, SearchCache searchCache) {
         this.mediaRepo = mediaRepo;
         this.segmentRepo = segmentRepo;
         this.storage = storage;
         this.processing = processing;
+        this.searchCache = searchCache;
     }
 
     public MediaFileDto upload(MultipartFile file) throws IOException {
@@ -82,6 +84,7 @@ public class MediaService {
         // Segments and chunks go with the row (ON DELETE CASCADE). The file goes after the row, so a
         // failed database delete never leaves a row pointing at a missing file.
         mediaRepo.deleteById(id);
+        searchCache.invalidate();
         storage.deleteQuietly(media.getStoragePath());
     }
 

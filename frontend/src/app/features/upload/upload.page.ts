@@ -92,7 +92,7 @@ const ACCEPT = 'audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac,.webm,.mp4,
     .drop .btn { margin-top: 0.75rem; }
     .section { margin: 2rem 0 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--label-2); }
     .row { display: flex; align-items: center; gap: 0.875rem; padding: 0.75rem 1rem; }
-    .kind { flex: none; width: 2.25rem; height: 2.25rem; border-radius: 8px; display: grid; place-items: center; background: var(--fill); color: var(--label-2); }
+    .kind { flex: none; width: 2.25rem; height: 2.25rem; border-radius: calc(var(--radius) - 4px); display: grid; place-items: center; background: var(--fill); color: var(--label-2); }
     .main { flex: 1; min-width: 0; display: grid; gap: 0.25rem; }
     .name { font-size: 0.9375rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .bar { display: block; height: 3px; border-radius: 2px; background: var(--fill-2); overflow: hidden; }

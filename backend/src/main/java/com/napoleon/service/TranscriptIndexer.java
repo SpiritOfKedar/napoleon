@@ -40,11 +40,14 @@ public class TranscriptIndexer {
 
     private final MediaFileRepository mediaRepo;
     private final JdbcTemplate jdbc;
+    private final SearchCache searchCache;
     private final String embeddingModel;
 
-    public TranscriptIndexer(MediaFileRepository mediaRepo, JdbcTemplate jdbc, NapoleonProperties props) {
+    public TranscriptIndexer(MediaFileRepository mediaRepo, JdbcTemplate jdbc, SearchCache searchCache,
+                             NapoleonProperties props) {
         this.mediaRepo = mediaRepo;
         this.jdbc = jdbc;
+        this.searchCache = searchCache;
         this.embeddingModel = props.embedding().model();
     }
 
@@ -61,12 +64,14 @@ public class TranscriptIndexer {
         jdbc.update("DELETE FROM transcript_chunk WHERE media_file_id = ?", mediaId);
         jdbc.update("DELETE FROM transcript_segment WHERE media_file_id = ?", mediaId);
         jdbc.update("UPDATE media_file SET progress_pct = 0, updated_at = now() WHERE id = ?", mediaId);
+        searchCache.invalidate();
     }
 
     /** Keeps the stored segments (chunks are rebuilt at the end anyway) and reports where they stop. */
     @Transactional
     public ResumePoint resumePoint(long mediaId) {
         jdbc.update("DELETE FROM transcript_chunk WHERE media_file_id = ?", mediaId);
+        searchCache.invalidate();
         return jdbc.queryForObject("""
                         SELECT COALESCE(MAX(seq) + 1, 0) AS next_seq, COALESCE(MAX(end_sec), 0) AS end_sec
                         FROM transcript_segment WHERE media_file_id = ?
@@ -134,5 +139,6 @@ public class TranscriptIndexer {
         media.setProgressPct(100.0);
         media.setEmbeddingModel(embeddingModel);
         media.setStatus(MediaStatus.INDEXED);
+        searchCache.invalidate();
     }
 }

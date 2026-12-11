@@ -7,6 +7,7 @@ import { ApiService, errorMessage } from '../../core/api.service';
 import { TextPart, splitHighlight } from '../../core/highlight';
 import { MediaFile, SearchResult, TranscriptSegment } from '../../core/models';
 import { SpringScroller } from '../../core/spring';
+import { Lens } from '../../core/lens';
 import { formatClock, parseSeconds } from '../../core/time';
 import { HitTimeline, TimelineHit } from '../../shared/hit-timeline';
 import { Icon } from '../../shared/icon';
@@ -26,7 +27,7 @@ const SKIP_SEC = 5;
 
 @Component({
   selector: 'app-player-page',
-  imports: [FormsModule, RouterLink, StatusBadge, HitTimeline, Icon, MenuSelect],
+  imports: [FormsModule, RouterLink, StatusBadge, HitTimeline, Icon, Lens, MenuSelect],
   template: `
     <header class="toolbar">
       <a class="btn plain back" routerLink="/search" [queryParams]="q() ? { q: q() } : {}">
@@ -76,7 +77,7 @@ const SKIP_SEC = 5;
               }
             </div>
 
-            <div class="transport">
+            <div class="transport" appLens [lensBezel]="14" [lensDepth]="8">
               <button class="btn icon play" type="button" (click)="togglePlay()" [attr.aria-label]="playing() ? 'Pause' : 'Play'" [title]="playing() ? 'Pause (Space)' : 'Play (Space)'">
                 <app-icon [name]="playing() ? 'pause' : 'play'" [size]="20" />
               </button>
@@ -120,7 +121,7 @@ const SKIP_SEC = 5;
         </section>
 
         <section class="transcript" aria-label="Transcript">
-          <form class="search-field find" (ngSubmit)="find()" role="search">
+          <form class="search-field find" appLens (ngSubmit)="find()" role="search">
             <app-icon name="search" [size]="15" />
             <input name="fq" [(ngModel)]="findText" placeholder="Find in transcript" autocomplete="off" aria-label="Find in transcript" />
           </form>
@@ -150,7 +151,7 @@ const SKIP_SEC = 5;
             }
           </ol>
 
-          <button class="resume" type="button" [class.shown]="!following() && activeIndex() >= 0" (click)="resume()" [attr.tabindex]="following() ? -1 : 0">
+          <button class="resume glow" appLens type="button" [class.shown]="!following() && activeIndex() >= 0" (click)="resume()" [attr.tabindex]="following() ? -1 : 0">
             <app-icon name="current" [size]="14" />Back to Current Line
           </button>
         </section>
@@ -228,14 +229,33 @@ const SKIP_SEC = 5;
     .resume {
       all: unset; position: absolute; left: 50%; bottom: 1.5rem; display: inline-flex; align-items: center; gap: 0.375rem;
       padding: 0.5rem 0.875rem; border-radius: 980px; cursor: pointer; font-size: 0.8125rem; font-weight: 600; color: var(--label);
-      background: var(--material); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
-      box-shadow: var(--shadow), inset 0 0 0 0.5px var(--separator);
+      background: var(--material); backdrop-filter: var(--lens,) var(--blur-glass); -webkit-backdrop-filter: var(--blur-glass);
+      box-shadow: var(--float-shadow);
       opacity: 0; transform: translate(-50%, 0.5rem) scale(0.94); filter: blur(4px); pointer-events: none;
       transition: opacity 240ms var(--ease), transform 320ms var(--ease), filter 240ms var(--ease);
     }
-    .resume.shown { opacity: 1; transform: translate(-50%, 0) scale(1); filter: none; pointer-events: auto; }
-    .resume:active { transform: translate(-50%, 0) scale(0.97); }
-    .resume:focus-visible { box-shadow: var(--shadow), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+    .resume.shown {
+      opacity: 1; transform: translate(-50%, 0) scale(1); filter: none; pointer-events: auto;
+      transition: opacity 240ms var(--ease), transform var(--arrive), filter 240ms var(--ease);
+    }
+    .resume:active { transform: translate(-50%, 0) scale(var(--press)); }
+    .resume:focus-visible { box-shadow: var(--float-shadow), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+
+    /* Liquid Glass: the transport is one floating pane of glass, rounded like the sidebar.
+       Controls inside it stay plain (no glass on glass). */
+    :host-context([data-material='liquid']) .transport {
+      padding: 0.375rem 0.75rem 0.375rem 0.375rem; border-radius: var(--radius-panel);
+      background: var(--glass); box-shadow: var(--glass-edge), var(--glass-shadow);
+      backdrop-filter: var(--lens,) var(--blur-glass); -webkit-backdrop-filter: var(--blur-glass);
+    }
+    :host-context([data-material='liquid']) .transport .play { border-radius: 980px; }
+    :host-context([data-material='liquid']) .scrubber { margin-top: 0.875rem; }
+    :host-context([data-material='liquid']) .speed ::ng-deep .trigger {
+      height: 2rem; padding: 0 0.375rem 0 0.5rem; background: transparent; box-shadow: none;
+      backdrop-filter: none; -webkit-backdrop-filter: none;
+    }
+    :host-context([data-material='liquid']) .speed ::ng-deep .trigger:hover { background: var(--fill); }
+    :host-context([data-material='liquid']) .box.fullscreen .transport { width: min(56rem, 100%); justify-self: center; }
 
     @media (max-width: 960px) {
       .layout { grid-template-columns: 1fr; gap: 1.5rem; padding: 1rem; }

@@ -1,4 +1,5 @@
 import { Component, ElementRef, HostListener, computed, inject, input, model, signal, viewChild } from '@angular/core';
+import { Lens } from '../core/lens';
 import { Icon } from './icon';
 
 export type MenuValue = string | number | null;
@@ -20,12 +21,15 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-menu-select',
-  imports: [Icon],
+  imports: [Icon, Lens],
   template: `
     <button
       #trigger
       type="button"
-      class="trigger"
+      class="trigger glow"
+      appLens
+      [lensBezel]="10"
+      [lensDepth]="6"
       aria-haspopup="listbox"
       [attr.aria-expanded]="open()"
       [attr.aria-controls]="id + '-list'"
@@ -39,6 +43,9 @@ let nextId = 0;
     <ul
       #list
       class="menu"
+      appLens
+      [lensBezel]="14"
+      [lensDepth]="8"
       [class.shown]="open()"
       [class.above]="placement() === 'above'"
       role="listbox"
@@ -70,13 +77,13 @@ let nextId = 0;
   styles: `
     :host { position: relative; display: inline-flex; }
     .trigger {
-      all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 0.5rem;
+      all: unset; box-sizing: border-box; position: relative; display: inline-flex; align-items: center; gap: 0.5rem;
       height: 2.25rem; max-width: 14rem; padding: 0 0.625rem 0 0.75rem; border-radius: 10px; cursor: pointer;
       background: var(--fill); color: var(--label); font: 400 0.875rem var(--font);
-      transition: background-color 120ms ease-out, transform 100ms ease-out;
+      transition: background-color 120ms ease-out, transform var(--press-t);
     }
     .trigger:hover { background: var(--fill-2); }
-    .trigger:active { transform: scale(0.98); }
+    .trigger:active { transform: scale(var(--press)); }
     .trigger[aria-expanded='true'] { background: var(--fill-2); }
     .trigger:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
     .trigger app-icon { color: var(--label-2); }
@@ -86,20 +93,23 @@ let nextId = 0;
       position: absolute; top: calc(100% + 0.375rem); right: 0; z-index: 30;
       /* Size to the longest option (not the button), within limits; longer names ellipsize. */
       width: max-content; min-width: 100%; max-width: min(24rem, 90vw); max-height: 18rem; overflow-y: auto;
-      margin: 0; padding: 0.3125rem; list-style: none; outline: none; border-radius: 12px;
+      margin: 0; padding: 0.3125rem; list-style: none; outline: none; border-radius: var(--radius-pop);
       background: var(--material-heavy);
-      backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
-      box-shadow: 0 0 0 0.5px var(--separator), 0 12px 32px rgba(0, 0, 0, 0.22);
+      backdrop-filter: var(--lens,) var(--blur-chrome); -webkit-backdrop-filter: var(--blur-chrome);
+      box-shadow: var(--pop-shadow);
       /* Grows from the trigger's corner, and returns the same way. */
       transform-origin: top right;
-      opacity: 0; transform: scale(0.96) translateY(-4px); filter: blur(4px); visibility: hidden;
+      opacity: 0; transform: scale(var(--pop-scale)) translateY(-4px); filter: blur(4px); visibility: hidden;
       transition: opacity 160ms var(--ease), transform 220ms var(--ease), filter 160ms var(--ease), visibility 0s linear 220ms;
     }
-    .menu.above { top: auto; bottom: calc(100% + 0.375rem); transform-origin: bottom right; transform: scale(0.96) translateY(4px); }
-    .menu.shown { opacity: 1; transform: none; filter: none; visibility: visible; transition-delay: 0s; }
+    .menu.above { top: auto; bottom: calc(100% + 0.375rem); transform-origin: bottom right; transform: scale(var(--pop-scale)) translateY(4px); }
+    .menu.shown {
+      opacity: 1; transform: none; filter: none; visibility: visible;
+      transition: opacity 200ms var(--ease), transform var(--arrive), filter 200ms var(--ease), visibility 0s;
+    }
     li {
       display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: center;
-      height: 2rem; padding: 0 0.625rem 0 0.5rem; border-radius: 7px; cursor: default;
+      height: 2rem; padding: 0 0.625rem 0 0.5rem; border-radius: calc(var(--radius-pop) - 5px); cursor: default;
       font-size: 0.875rem; color: var(--label); white-space: nowrap;
     }
     li.active { background: var(--accent); color: #fff; }
@@ -107,6 +117,15 @@ let nextId = 0;
     .check { color: var(--accent); }
     .label { overflow: hidden; text-overflow: ellipsis; }
     .detail { font-size: 0.8125rem; color: var(--label-2); font-variant-numeric: tabular-nums; padding-left: 1rem; }
+    /* Liquid Glass: the button is a capsule of clear glass. */
+    :host-context([data-material='liquid']) .trigger {
+      padding: 0 0.75rem 0 0.875rem; border-radius: 980px;
+      background: var(--glass); box-shadow: var(--glass-edge), var(--glass-shadow);
+      backdrop-filter: var(--lens,) var(--blur-glass); -webkit-backdrop-filter: var(--blur-glass);
+    }
+    :host-context([data-material='liquid']) .trigger:focus-visible {
+      box-shadow: var(--glass-edge), var(--glass-shadow), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+    }
     @media (prefers-reduced-transparency: reduce) { .menu { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; } }
   `,
 })

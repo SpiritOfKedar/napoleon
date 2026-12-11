@@ -6,6 +6,14 @@ import threading
 from .config import settings
 
 
+def _limit_torch_threads() -> None:
+    """Applies TORCH_NUM_THREADS. Process-wide, so it covers the embedder and the reranker."""
+    if settings.torch_threads > 0:
+        import torch
+
+        torch.set_num_threads(settings.torch_threads)
+
+
 class Embedder:
     def __init__(self) -> None:
         self._model = None
@@ -16,6 +24,7 @@ class Embedder:
             if self._model is None:
                 from sentence_transformers import SentenceTransformer
 
+                _limit_torch_threads()
                 model = SentenceTransformer(settings.embedding_model, device="cpu")
                 actual = model.get_sentence_embedding_dimension()
                 # The DB column is vector(EMBEDDING_DIM); a mismatch would only fail at insert time,
@@ -58,6 +67,7 @@ class Reranker:
             if self._model is None:
                 from sentence_transformers import CrossEncoder
 
+                _limit_torch_threads()
                 self._model = CrossEncoder(settings.rerank_model, max_length=settings.rerank_max_length,
                                            device="cpu")
         return self._model
@@ -65,7 +75,8 @@ class Reranker:
     def score(self, query: str, texts: list[str]) -> list[float]:
         """Relevance of each text to the query, 0..1 (higher is better)."""
         model = self.load()
-        raw = model.predict([(query, t) for t in texts], batch_size=32, show_progress_bar=False)
+        raw = model.predict([(query, t) for t in texts], batch_size=settings.rerank_batch_size,
+                            show_progress_bar=False)
         values = [float(v) for v in raw]
         # Some sentence-transformers versions apply the sigmoid already, others return logits.
         if any(v < 0.0 or v > 1.0 for v in values):

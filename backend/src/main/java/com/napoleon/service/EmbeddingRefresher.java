@@ -35,14 +35,17 @@ public class EmbeddingRefresher {
     private final JdbcTemplate jdbc;
     private final TranscriptionClient client;
     private final Executor executor;
+    private final SearchCache searchCache;
     private final String model;
     private final int batchSize;
 
     public EmbeddingRefresher(JdbcTemplate jdbc, TranscriptionClient client,
-                              @Qualifier(AsyncConfig.MEDIA_EXECUTOR) Executor executor, NapoleonProperties props) {
+                              @Qualifier(AsyncConfig.MEDIA_EXECUTOR) Executor executor, SearchCache searchCache,
+                              NapoleonProperties props) {
         this.jdbc = jdbc;
         this.client = client;
         this.executor = executor;
+        this.searchCache = searchCache;
         this.model = props.embedding().model();
         this.batchSize = props.embedding().batchSize();
     }
@@ -81,6 +84,7 @@ public class EmbeddingRefresher {
     public int refresh(long mediaId) {
         int n = reembed("transcript_segment", mediaId) + reembed("transcript_chunk", mediaId);
         jdbc.update("UPDATE media_file SET embedding_model = ? WHERE id = ?", model, mediaId);
+        searchCache.invalidate();
         return n;
     }
 

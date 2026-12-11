@@ -5,6 +5,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.napoleon.client.TranscriptionClient;
@@ -15,8 +17,11 @@ import com.napoleon.domain.TranscriptChunk;
 import com.napoleon.domain.TranscriptSegment;
 import com.napoleon.dto.SearchRequest;
 import com.napoleon.dto.SearchResultDto;
+import com.napoleon.service.Chunker;
 import com.napoleon.service.MediaProcessingService;
+import com.napoleon.service.SearchCache;
 import com.napoleon.service.SearchService;
+import com.napoleon.service.TranscriptIndexer;
 import com.napoleon.service.VectorFormat;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -74,6 +79,10 @@ class SearchIntegrationTest {
     TranscriptChunkRepository chunkRepo;
     @Autowired
     TranscriptSegmentRepository segmentRepo;
+    @Autowired
+    SearchCache searchCache;
+    @Autowired
+    TranscriptIndexer indexer;
 
     /** Unit vector pointing mostly along axis {@code main}, slightly along {@code side}. */
     static float[] vec(int main, int side, float sideWeight) {
@@ -92,6 +101,8 @@ class SearchIntegrationTest {
         chunkRepo.deleteAll();
         segmentRepo.deleteAll();
         mediaRepo.deleteAll();
+        // The rows above were written straight to the database, past the paths that empty the cache.
+        searchCache.invalidate();
     }
 
     private MediaFile media(String name) {
@@ -329,5 +340,82 @@ class SearchIntegrationTest {
         Double sim = jdbc.queryForObject("SELECT 1 - (embedding <=> CAST(? AS vector)) FROM transcript_chunk WHERE media_file_id = ?",
                 Double.class, VectorFormat.toLiteral(vec(7, 8, 0f)), m.getId());
         assertThat(sim).isCloseTo(1.0, org.assertj.core.data.Offset.offset(1e-4));
+    }
+
+    private void rerankEverythingAt(double score) {
+        when(client.rerank(anyString(), anyList())).thenAnswer(inv ->
+                java.util.Optional.of(((List<?>) inv.getArgument(1)).stream().map(t -> score).toList()));
+    }
+
+    @Test
+    void rerankerSeesAtMostTheConfiguredCandidatesWhateverTheLimit() {
+        MediaFile m = media("long.mp4");
+        for (int i = 0; i < 40; i++) {
+            chunk(m, i * 30, "chunk " + i, vec(1, 2 + i, 0.05f * i));
+        }
+        when(client.embedOne(anyString())).thenReturn(vec(1, 2, 0f));
+        List<Integer> reranked = new ArrayList<>();
+        when(client.rerank(anyString(), anyList())).thenAnswer(inv -> {
+            List<String> texts = inv.getArgument(1);
+            reranked.add(texts.size());
+            return java.util.Optional.of(texts.stream().map(t -> 0.5).toList());
+        });
+
+        // The player asks for 50; that used to put 100 candidates through the cross-encoder.
+        List<SearchResultDto> results = searchService.search(new SearchRequest("chunk", 50, m.getId()));
+
+        assertThat(reranked).containsExactly(30); // SEARCH_CANDIDATES
+        assertThat(results).hasSize(30);
+    }
+
+    @Test
+    void repeatedSearchIsServedFromCacheUntilTheIndexChanges() {
+        MediaFile m = media("talk.mp4");
+        chunk(m, 0, "the Q3 budget", vec(1, 2, 0f));
+        when(client.embedOne(anyString())).thenReturn(vec(1, 2, 0f));
+        rerankEverythingAt(0.5);
+        SearchRequest q = new SearchRequest("budget", 5, null);
+
+        assertThat(searchService.search(q)).extracting(SearchResultDto::text).containsExactly("the Q3 budget");
+        assertThat(searchService.search(q)).extracting(SearchResultDto::text).containsExactly("the Q3 budget");
+        verify(client, times(1)).embedOne("budget");
+        verify(client, times(1)).rerank(anyString(), anyList());
+
+        // Indexing another file commits new chunks; the cache must not hide them.
+        MediaFile other = media("other.mp4");
+        indexer.finalizeIndex(other.getId(), 60.0, List.of(new TranscriptIndexer.EmbeddedChunk(
+                new Chunker.Chunk(0, 30, "more about the budget"), vec(1, 2, 0.1f))));
+
+        assertThat(searchService.search(q)).extracting(SearchResultDto::text)
+                .containsExactlyInAnyOrder("the Q3 budget", "more about the budget");
+        verify(client, times(2)).embedOne("budget");
+    }
+
+    @Test
+    void deletingAFileEmptiesTheCache() {
+        MediaFile m = media("talk.mp4");
+        chunk(m, 0, "the Q3 budget", vec(1, 2, 0f));
+        when(client.embedOne(anyString())).thenReturn(vec(1, 2, 0f));
+        rerankEverythingAt(0.5);
+        SearchRequest q = new SearchRequest("budget", 5, null);
+        assertThat(searchService.search(q)).hasSize(1);
+
+        mediaService.delete(m.getId());
+
+        assertThat(searchService.search(q)).isEmpty();
+    }
+
+    @Test
+    void fallbackRankingIsNotCached() {
+        MediaFile m = media("talk.mp4");
+        chunk(m, 0, "the Q3 budget", vec(1, 2, 0f));
+        when(client.embedOne(anyString())).thenReturn(vec(1, 2, 0f));
+        // The mocked reranker answers Optional.empty(): unavailable, so search falls back to fused order.
+        SearchRequest q = new SearchRequest("budget", 5, null);
+
+        searchService.search(q);
+        searchService.search(q);
+
+        verify(client, times(2)).embedOne("budget");
     }
 }

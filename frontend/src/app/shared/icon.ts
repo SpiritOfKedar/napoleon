@@ -27,15 +27,17 @@ const PATHS: Record<string, string> = {
   fullscreen: 'M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15',
   exitfullscreen: 'M9 4.5V9H4.5M19.5 9H15V4.5M15 19.5V15h4.5M4.5 15H9v4.5',
   current: 'M12 4.5v12M7 11.5l5 5 5-5M6 20h12',
+  // Ring with its left half filled (drawn even-odd), like SF Symbols' circle.lefthalf.filled.
+  appearance: 'M12 3.25a8.75 8.75 0 1 0 0 17.5 8.75 8.75 0 1 0 0-17.5ZM12 4.75a7.25 7.25 0 1 0 0 14.5 7.25 7.25 0 1 0 0-14.5ZM12 4.75a7.25 7.25 0 0 0 0 14.5Z',
 };
 
-const FILLED = new Set(['play', 'pause']);
+const FILLED = new Set(['play', 'pause', 'appearance']);
 
 @Component({
   selector: 'app-icon',
   template: `
     <svg viewBox="0 0 24 24" [attr.width]="size()" [attr.height]="size()" aria-hidden="true" focusable="false">
-      <path [attr.d]="d()" [attr.fill]="filled() ? 'currentColor' : 'none'" [attr.stroke]="filled() ? 'none' : 'currentColor'"
+      <path [attr.d]="d()" fill-rule="evenodd" [attr.fill]="filled() ? 'currentColor' : 'none'" [attr.stroke]="filled() ? 'none' : 'currentColor'"
         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
   `,

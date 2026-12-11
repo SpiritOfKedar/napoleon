@@ -1,0 +1,16 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "frontend-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix", "frontend", "run", "start", "--",
+        "--port", "4300",
+        "--configuration", "production",
+        "--proxy-config", "C:/Users/LENOVO/AppData/Local/Temp/claude/s/400338986268/scratchpad/proxy.json"
+      ],
+      "port": 4300
+    }
+  ]
+}

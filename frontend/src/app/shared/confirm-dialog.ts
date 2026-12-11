@@ -1,5 +1,6 @@
 import { Component, ElementRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ConfirmRequest, ConfirmService } from '../core/confirm.service';
+import { Lens } from '../core/lens';
 import { reducedMotion } from '../core/spring';
 
 /** How long the exit takes; matches the CSS transition below. */
@@ -12,10 +13,14 @@ const EXIT_MS = 200;
  */
 @Component({
   selector: 'app-confirm-dialog',
+  imports: [Lens],
   template: `
     <dialog
       #dlg
       class="alert"
+      appLens
+      [lensBezel]="16"
+      [lensDepth]="8"
       [class.shown]="shown()"
       aria-labelledby="alert-title"
       [attr.aria-describedby]="view()?.message ? 'alert-msg' : null"
@@ -37,16 +42,16 @@ const EXIT_MS = 200;
   `,
   styles: `
     .alert {
-      width: min(19rem, calc(100vw - 2rem)); padding: 1.25rem 1.25rem 1rem; border: 0; border-radius: 14px;
+      width: min(19rem, calc(100vw - 2rem)); padding: 1.25rem 1.25rem 1rem; border: 0; border-radius: var(--radius-alert);
       color: var(--label); background: var(--material-heavy);
-      backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
-      box-shadow: 0 0 0 0.5px var(--separator), 0 24px 60px rgba(0, 0, 0, 0.28);
+      backdrop-filter: var(--lens,) var(--blur-chrome); -webkit-backdrop-filter: var(--blur-chrome);
+      box-shadow: var(--dialog-shadow);
       text-align: center;
       /* Materialize: scale, blur and opacity arrive together, and leave along the same path. */
       opacity: 0; transform: scale(1.04); filter: blur(6px);
       transition: opacity 200ms var(--ease), transform 280ms var(--ease), filter 200ms var(--ease);
     }
-    .alert.shown { opacity: 1; transform: none; filter: none; }
+    .alert.shown { opacity: 1; transform: none; filter: none; transition: opacity 200ms var(--ease), transform var(--arrive), filter 200ms var(--ease); }
     .alert::backdrop { background: rgba(0, 0, 0, 0); transition: background-color 200ms ease-out; }
     .alert.shown::backdrop { background: rgba(0, 0, 0, 0.32); }
     .title { margin: 0; font-family: var(--font-display); font-size: 1.0625rem; line-height: 1.3; font-weight: 600; letter-spacing: -0.012em; }
@@ -55,6 +60,15 @@ const EXIT_MS = 200;
     .buttons .btn { height: 2.25rem; border-radius: 9px; font-weight: 500; }
     .buttons .btn.destructive { background: var(--red); color: #fff; }
     .buttons .btn.destructive:hover { background: color-mix(in srgb, var(--red) 88%, #000); }
+    /* Liquid Glass: the pane grows into place, and its buttons are capsules (filled, not glass:
+       they already sit on glass). */
+    :host-context([data-material='liquid']) .alert:not(.shown) { transform: scale(0.94); }
+    :host-context([data-material='liquid']) .buttons .btn {
+      height: 2.25rem; border-radius: 980px; background: var(--fill-2); box-shadow: none;
+      backdrop-filter: none; -webkit-backdrop-filter: none;
+    }
+    :host-context([data-material='liquid']) .buttons .btn.primary { background: var(--accent); }
+    :host-context([data-material='liquid']) .buttons .btn.destructive { background: var(--red); }
     @media (prefers-reduced-transparency: reduce) { .alert { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; } }
   `,
 })

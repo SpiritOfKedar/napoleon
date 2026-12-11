@@ -71,6 +71,13 @@ class Settings:
     rerank_model: str = _env_raw("RERANK_MODEL", "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1")
     rerank_max_length: int = int(_env("RERANK_MAX_LENGTH", "320"))
     rerank_max_batch: int = int(_env("RERANK_MAX_BATCH", "100"))
+    # Pairs scored per forward pass. Each batch is padded to its longest pair (inputs are sorted by
+    # length first), so small batches waste less work on padding. Measured on a 4-core CPU with 30
+    # real chunks: 32 = 653 ms, 16 = 597 ms, 8 = 583 ms, 4 = 731 ms. Scores are the same.
+    rerank_batch_size: int = int(_env("RERANK_BATCH_SIZE", "8"))
+    # Threads PyTorch uses for embedding and reranking (0 = PyTorch's default, one per logical CPU).
+    # Whisper has its own setting (WHISPER_CPU_THREADS); both share the container's CPUs.
+    torch_threads: int = int(_env("TORCH_NUM_THREADS", "0"))
 
     # Load models at startup instead of on first request (slower boot, no first-request stall).
     preload_models: bool = _env("PRELOAD_MODELS", "true").lower() == "true"

@@ -8,13 +8,14 @@ import { MediaStore } from '../../core/media-store';
 import { MediaFile, isProcessing } from '../../core/models';
 import { formatDuration } from '../../core/time';
 import { Icon } from '../../shared/icon';
+import { Segment, Segmented } from '../../shared/segmented';
 import { StatusBadge } from '../../shared/status-badge';
 
 type Filter = 'all' | 'ready' | 'processing' | 'failed';
 
 @Component({
   selector: 'app-library-page',
-  imports: [DatePipe, RouterLink, Icon, StatusBadge],
+  imports: [DatePipe, RouterLink, Icon, Segmented, StatusBadge],
   template: `
     <header class="toolbar">
       <div class="heading">
@@ -23,14 +24,7 @@ type Filter = 'all' | 'ready' | 'processing' | 'failed';
           <span class="footnote">{{ summary() }}</span>
         }
       </div>
-      <div class="segmented" role="radiogroup" aria-label="Show" [style.--count]="filters.length">
-        <span class="thumb" aria-hidden="true" [style.transform]="'translateX(' + filterIndex() * 100 + '%)'"></span>
-        @for (f of filters; track f.key) {
-          <button type="button" role="radio" [attr.aria-checked]="filter() === f.key" [class.on]="filter() === f.key" (click)="filter.set(f.key)">
-            {{ f.label }}
-          </button>
-        }
-      </div>
+      <app-segmented class="filters" ariaLabel="Show" [options]="filters" [(value)]="filter" />
       <a class="btn primary" routerLink="/upload"><app-icon name="plus" [size]="16" />Add</a>
     </header>
 
@@ -89,26 +83,8 @@ type Filter = 'all' | 'ready' | 'processing' | 'failed';
   styles: `
     .heading { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 0.75rem; }
 
-    .segmented {
-      position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
-      padding: 2px; border-radius: 9px; background: var(--fill);
-    }
-    .segmented button {
-      all: unset; position: relative; z-index: 1; padding: 0.3125rem 0.875rem; border-radius: 7px; text-align: center;
-      font-size: 0.8125rem; color: var(--label); cursor: pointer; transition: transform 100ms ease-out;
-    }
-    .segmented button:active { transform: scale(0.96); }
-    .segmented button.on { font-weight: 600; }
-    .segmented button:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
-    .thumb {
-      position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--count)); border-radius: 7px;
-      background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 0.5px rgba(0,0,0,.04);
-      transition: transform 320ms var(--ease);
-    }
-    @media (prefers-color-scheme: dark) { .thumb { background: #636366; } }
-
     .row { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) 11rem auto; gap: 0.875rem; align-items: center; padding: 0.75rem 1rem; }
-    .kind { width: 2.25rem; height: 2.25rem; border-radius: 8px; display: grid; place-items: center; background: var(--fill); color: var(--label-2); }
+    .kind { width: 2.25rem; height: 2.25rem; border-radius: calc(var(--radius) - 4px); display: grid; place-items: center; background: var(--fill); color: var(--label-2); }
     .main { min-width: 0; display: grid; gap: 0.125rem; }
     .name { font-size: 0.9375rem; font-weight: 500; letter-spacing: -0.008em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .err { font-size: 0.8125rem; color: var(--red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -121,7 +97,7 @@ type Filter = 'all' | 'ready' | 'processing' | 'failed';
       .row { grid-template-columns: 2.25rem minmax(0, 1fr) auto; }
       .status { grid-column: 2; grid-row: 2; }
       .actions { grid-row: 1 / span 2; grid-column: 3; }
-      .segmented { display: none; }
+      .filters { display: none; }
     }
   `,
 })
@@ -135,14 +111,13 @@ export class LibraryPage {
   readonly filter = signal<Filter>('all');
   readonly isProcessing = isProcessing;
   readonly formatDuration = formatDuration;
-  readonly filters: { key: Filter; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'ready', label: 'Ready' },
-    { key: 'processing', label: 'Processing' },
-    { key: 'failed', label: 'Failed' },
+  readonly filters: Segment<Filter>[] = [
+    { value: 'all', label: 'All' },
+    { value: 'ready', label: 'Ready' },
+    { value: 'processing', label: 'Processing' },
+    { value: 'failed', label: 'Failed' },
   ];
 
-  readonly filterIndex = computed(() => this.filters.findIndex((f) => f.key === this.filter()));
   readonly visible = computed(() => this.store.items().filter((m) => this.matches(m, this.filter())));
   readonly summary = computed(() => {
     const n = this.store.items().length;

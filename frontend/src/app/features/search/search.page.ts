@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EMPTY, catchError, distinctUntilChanged, finalize, map, switchMap, tap } from 'rxjs';
 import { ApiService, errorMessage } from '../../core/api.service';
 import { TextPart, splitHighlight } from '../../core/highlight';
+import { Lens } from '../../core/lens';
 import { MediaStore } from '../../core/media-store';
 import { SearchResult } from '../../core/models';
 import { formatClock, formatDuration } from '../../core/time';
@@ -21,10 +22,10 @@ interface ResultView extends SearchResult {
 
 @Component({
   selector: 'app-search-page',
-  imports: [FormsModule, RouterLink, Icon, MenuSelect],
+  imports: [FormsModule, RouterLink, Icon, Lens, MenuSelect],
   template: `
     <form class="toolbar" (ngSubmit)="submit()" role="search">
-      <label class="search-field grow">
+      <label class="search-field grow" appLens>
         <app-icon name="search" [size]="16" />
         <span class="sr-only">Search recordings</span>
         <input #box name="q" [(ngModel)]="query" placeholder="Search what was said" autocomplete="off" enterkeyhint="search" />
@@ -86,7 +87,13 @@ interface ResultView extends SearchResult {
     </div>
   `,
   styles: `
-    .grow { flex: 1; }
+    /* min-width: 0 lets the field shrink below its input's natural width; without it the toolbar
+       is wider than a phone, which widens the page and pushes the floating tab bar off-screen. */
+    .grow { flex: 1; min-width: 0; }
+    @media (max-width: 760px) {
+      /* A long recording name as the scope must not squeeze the search field to nothing. */
+      app-menu-select { min-width: 0; max-width: 42%; }
+    }
     kbd { font: 500 0.75rem var(--font); padding: 0.0625rem 0.375rem; border-radius: 4px; background: var(--fill); color: var(--label); }
     .idle, .count { margin: 1rem 0 0.75rem; }
 

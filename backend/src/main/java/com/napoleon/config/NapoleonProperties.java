@@ -41,6 +41,8 @@ public record NapoleonProperties(
      * @param candidates fused candidates considered (and reranked) per query
      * @param rerank     re-score candidates with the cross-encoder in the transcription service
      * @param minScore   reranked results below this relevance are dropped (0 keeps everything)
+     * @param cacheTtl   how long a search's results are reused for the same query (0 disables)
      */
-    public record Search(@Positive int defaultLimit, @Positive int candidates, boolean rerank, @PositiveOrZero double minScore) {}
+    public record Search(@Positive int defaultLimit, @Positive int candidates, boolean rerank,
+                         @PositiveOrZero double minScore, @NotNull Duration cacheTtl) {}
 }

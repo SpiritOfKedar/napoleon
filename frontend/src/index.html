@@ -9,6 +9,19 @@
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <script>
+    // Apply the saved look before first paint so a reload never flashes the other one.
+    // Keys and the default material must match src/app/core/theme.ts.
+    (function () {
+      var root = document.documentElement, material = null, appearance = null;
+      try {
+        material = localStorage.getItem('napoleon.material');
+        appearance = localStorage.getItem('napoleon.appearance');
+      } catch (e) {}
+      root.setAttribute('data-material', material === 'classic' ? 'classic' : 'liquid');
+      if (appearance === 'light' || appearance === 'dark') root.setAttribute('data-appearance', appearance);
+    })();
+  </script>
 </head>
 <body>
   <app-root></app-root>

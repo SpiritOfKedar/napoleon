@@ -1,13 +1,26 @@
 // Napoleon design foundation.
 // Neutral, system-native, light and dark. One accent (system blue), used only for things you can
 // act on. Hierarchy comes from type weight, size and spacing, not from colour or decoration.
+//
+// Two materials share that foundation; the user picks one (data-material on <html>):
+// - classic: the original frosted materials over plain backgrounds.
+// - liquid:  Liquid Glass. The navigation layer (sidebar, toolbar controls, menus, alerts)
+//            floats above the content as clear glass with a lit hairline rim that bends what
+//            passes behind it (see core/lens.ts). Content stays opaque, the window stays neutral.
+// Light/dark follows the system unless the user pins one (data-appearance="light" | "dark").
+// Everything below reads tokens, so a component never needs to know which look is on.
 
-:root {
-  color-scheme: light dark;
+// A lens filter is drawn for one element's exact size and shape; children must not inherit it.
+@property --lens {
+  syntax: '*';
+  inherits: false;
+}
 
+@mixin classic-light {
   --bg: #ffffff;
   --bg-grouped: #f5f5f7;
   --surface: #ffffff;
+  --surface-solid: #ffffff;
   --label: #1d1d1f;
   --label-2: rgba(60, 60, 67, 0.62);
   --label-3: rgba(60, 60, 67, 0.32);
@@ -23,34 +36,151 @@
   --material-heavy: rgba(246, 246, 248, 0.8);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
 
+  --list-edge: inset 0 0 0 1px var(--separator);
+  --selected: var(--fill-2);
+  --selected-edge: 0 0 0 0 transparent;
+  --thumb: var(--surface);
+  --thumb-edge: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  --pop-shadow: 0 0 0 0.5px var(--separator), 0 12px 32px rgba(0, 0, 0, 0.22);
+  --dialog-shadow: 0 0 0 0.5px var(--separator), 0 24px 60px rgba(0, 0, 0, 0.28);
+  --float-shadow: var(--shadow), inset 0 0 0 0.5px var(--separator);
+  // Liquid Glass ingredients; unused by Classic.
+  --glass: var(--fill);
+  --glass-edge: 0 0 0 0 transparent;
+  --glass-shadow: 0 0 0 0 transparent;
+  --glow: transparent;
+  --edge-wash: transparent;
+}
+
+@mixin classic-dark {
+  --bg: #0e0e10;
+  --bg-grouped: #0e0e10;
+  --surface: #1c1c1e;
+  --surface-solid: #1c1c1e;
+  --label: #f5f5f7;
+  --label-2: rgba(235, 235, 245, 0.6);
+  --label-3: rgba(235, 235, 245, 0.3);
+  --separator: rgba(255, 255, 255, 0.1);
+  --fill: rgba(118, 118, 128, 0.2);
+  --fill-2: rgba(118, 118, 128, 0.3);
+  --accent: #0a84ff;
+  --accent-tint: rgba(10, 132, 255, 0.18);
+  --green: #30d158;
+  --orange: #ff9f0a;
+  --red: #ff453a;
+  --material: rgba(14, 14, 16, 0.72);
+  --material-heavy: rgba(24, 24, 27, 0.78);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.3);
+
+  --list-edge: 0 0 0 0 transparent;
+  --selected: var(--fill-2);
+  --thumb: #636366;
+  --pop-shadow: 0 0 0 0.5px var(--separator), 0 12px 32px rgba(0, 0, 0, 0.22);
+  --dialog-shadow: 0 0 0 0.5px var(--separator), 0 24px 60px rgba(0, 0, 0, 0.28);
+  --float-shadow: var(--shadow), inset 0 0 0 0.5px var(--separator);
+  --glass: var(--fill);
+}
+
+// Liquid Glass, light. As on macOS, the window stays neutral and only the navigation layer is
+// glass, so the glass reads through what passes beneath it, never through a coloured backdrop.
+@mixin liquid-light {
+  --bg: #f5f5f7;
+  --bg-grouped: #f5f5f7;
+  --material: rgba(255, 255, 255, 0.62);
+  --material-heavy: rgba(255, 255, 255, 0.74);
+
+  --list-edge: 0 0 0 0.5px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.03);
+  // Tahoe-style selection inside glass: a quiet tinted pill, not a raised one.
+  --thumb: rgba(0, 0, 0, 0.075);
+  --thumb-edge: 0 0 0 0 transparent;
+  --glass: rgba(255, 255, 255, 0.58);
+  // A specular hairline where light catches the top edge, and a dark hairline that defines the shape.
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 0 0 0.5px rgba(0, 0, 0, 0.09);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 4px 14px rgba(0, 0, 0, 0.06);
+  --pop-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 12px 32px rgba(0, 0, 0, 0.14);
+  --dialog-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 24px 60px rgba(0, 0, 0, 0.22);
+  --float-shadow: var(--glass-edge), var(--glass-shadow);
+  --glow: rgba(255, 255, 255, 0.5);
+  --edge-wash: rgba(245, 245, 247, 0.85);
+}
+
+@mixin liquid-dark {
+  --bg: #0e0e10;
+  --bg-grouped: #0e0e10;
+  --material: rgba(30, 30, 33, 0.66);
+  --material-heavy: rgba(34, 34, 38, 0.76);
+
+  --list-edge: 0 0 0 0 transparent;
+  --thumb: rgba(255, 255, 255, 0.14);
+  --thumb-edge: 0 0 0 0 transparent;
+  --glass: rgba(58, 58, 62, 0.55);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.3);
+  --pop-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 12px 32px rgba(0, 0, 0, 0.45);
+  --dialog-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 24px 60px rgba(0, 0, 0, 0.5);
+  --float-shadow: var(--glass-edge), var(--glass-shadow);
+  --glow: rgba(255, 255, 255, 0.12);
+  --edge-wash: rgba(14, 14, 16, 0.85);
+}
+
+:root {
+  color-scheme: light dark;
+  @include classic-light;
+
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
   --mono: 'SF Mono', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
 
   // Critically damped feel for the few CSS transitions (state changes, not gestures).
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  // How surfaces arrive (menus, alerts, the segmented thumb): a curve, and duration with curve.
+  --spring: var(--ease);
+  --arrive: 280ms var(--spring);
+  // Shape and material, per look.
   --radius: 12px;
+  --radius-pop: 12px;
+  --radius-alert: 14px;
+  --radius-panel: 0;
+  --blur-bar: blur(20px) saturate(180%);
+  --blur-chrome: blur(30px) saturate(180%);
+  --blur-glass: blur(20px) saturate(180%);
+  --pop-scale: 0.96;
+  --press: 0.97;
+  --press-t: 100ms ease-out;
 }
 
+:root[data-material='liquid'] {
+  @include liquid-light;
+
+  // Nearly critically damped (≈ 0.82), sampled into linear(): arrivals settle with the faintest
+  // give, about 1%, never a bounce.
+  --spring: linear(0, 0.053, 0.174, 0.321, 0.469, 0.602, 0.714, 0.804, 0.873, 0.923, 0.959, 0.982, 0.997, 1.006, 1.01, 1.011, 1.011, 1.01, 1.008, 1.006, 1.005, 1.004, 1.002, 1.002, 1);
+  --arrive: 460ms var(--spring);
+  --radius-pop: 14px;
+  --radius-alert: 18px;
+  --radius-panel: 16px;
+  --blur-bar: blur(6px) saturate(160%);
+  // Clearer than Classic's frost, so the lens has something to bend.
+  --blur-glass: blur(8px) saturate(180%);
+  --pop-scale: 0.94;
+}
+
+:root[data-appearance='light'] {
+  color-scheme: light;
+}
+:root[data-appearance='dark'] {
+  color-scheme: dark;
+  @include classic-dark;
+}
+:root[data-appearance='dark'][data-material='liquid'] {
+  @include liquid-dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e0e10;
-    --bg-grouped: #0e0e10;
-    --surface: #1c1c1e;
-    --label: #f5f5f7;
-    --label-2: rgba(235, 235, 245, 0.6);
-    --label-3: rgba(235, 235, 245, 0.3);
-    --separator: rgba(255, 255, 255, 0.1);
-    --fill: rgba(118, 118, 128, 0.2);
-    --fill-2: rgba(118, 118, 128, 0.3);
-    --accent: #0a84ff;
-    --accent-tint: rgba(10, 132, 255, 0.18);
-    --green: #30d158;
-    --orange: #ff9f0a;
-    --red: #ff453a;
-    --material: rgba(14, 14, 16, 0.72);
-    --material-heavy: rgba(24, 24, 27, 0.78);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.3);
+  :root:not([data-appearance='light']) {
+    @include classic-dark;
+  }
+  :root:not([data-appearance='light'])[data-material='liquid'] {
+    @include liquid-dark;
   }
 }
 
@@ -96,8 +226,8 @@ a { color: var(--accent); text-decoration: none; }
   min-height: 3.5rem;
   padding: 0.625rem 2rem;
   background: var(--material);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: var(--blur-bar);
+  -webkit-backdrop-filter: var(--blur-bar);
 }
 .toolbar::after {
   content: '';
@@ -128,11 +258,11 @@ a { color: var(--accent); text-decoration: none; }
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: transform 100ms ease-out, background-color 150ms ease-out, color 150ms ease-out;
+  transition: transform var(--press-t), background-color 150ms ease-out, color 150ms ease-out;
   -webkit-tap-highlight-color: transparent;
 }
 .btn:hover { background: var(--fill-2); }
-.btn:active { transform: scale(0.97); }
+.btn:active { transform: scale(var(--press)); }
 .btn.primary { background: var(--accent); color: #fff; }
 .btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
 .btn.plain { background: transparent; color: var(--accent); padding: 0 0.5rem; }
@@ -176,10 +306,9 @@ a { color: var(--accent); text-decoration: none; }
   padding: 0;
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--separator);
+  box-shadow: var(--list-edge);
   overflow: hidden;
 }
-@media (prefers-color-scheme: dark) { .list { box-shadow: none; } }
 .list > li + li { position: relative; }
 .list > li + li::before {
   content: '';
@@ -202,22 +331,100 @@ mark {
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
+// ─── Liquid Glass ────────────────────────────────────────────────────────────────────────────
+// The navigation layer (toolbars and their controls, sidebar, menus, alerts) is glass; content
+// (lists, transcript, video) is not, and glass never sits on glass.
+[data-material='liquid'] {
+  // The toolbar itself dissolves: its controls float as capsules, and content fading under it is
+  // the only edge. (No backdrop-filter on the bar itself, or the capsules couldn't see past it.)
+  // Its row sits 4px lower than Classic's, level with the floating sidebar's inset (centred at 32px).
+  .toolbar {
+    min-height: 3.75rem;
+    padding-top: 0.875rem;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .toolbar::after {
+    top: 0;
+    height: calc(100% + 1.25rem);
+    z-index: -1;
+    background: linear-gradient(var(--edge-wash) 45%, transparent);
+    backdrop-filter: var(--blur-bar);
+    -webkit-backdrop-filter: var(--blur-bar);
+    mask-image: linear-gradient(#000 calc(100% - 2rem), transparent);
+  }
+
+  // Glass capsule controls: a clear tint, a lit hairline rim, a soft shadow. One height (36px)
+  // for everything that sits in a toolbar.
+  .btn:not(.plain):not(.icon),
+  .search-field {
+    background: var(--glass);
+    box-shadow: var(--glass-edge), var(--glass-shadow);
+    backdrop-filter: var(--lens,) var(--blur-glass);
+    -webkit-backdrop-filter: var(--blur-glass);
+  }
+  .btn:not(.plain):not(.icon) { height: 2.25rem; padding: 0 1rem; }
+  .btn.primary:not(.plain):not(.icon) {
+    color: #fff;
+    background: var(--accent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+  .btn.primary:not(.plain):not(.icon):hover { background: color-mix(in srgb, var(--accent) 90%, #000); }
+  .search-field {
+    padding: 0 0.875rem;
+    border-radius: 980px;
+  }
+  .search-field:focus-within {
+    box-shadow: var(--glass-edge), var(--glass-shadow), 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  // The rim is the box-shadow, so focus is an outline (which follows the capsule's curve).
+  .btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+
+  // Light from within: pressed glass brightens around the point of contact.
+  .btn:not(.plain) { position: relative; }
+  .btn:not(.plain)::after,
+  .glow::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(3rem circle at var(--mx, 50%) var(--my, 50%), var(--glow), transparent 70%);
+    opacity: 0;
+    transition: opacity 240ms ease-out;
+  }
+  .btn:not(.plain):active::after,
+  .glow:active::after { opacity: 1; transition-duration: 60ms; }
+}
+
 @media (max-width: 760px) {
   .toolbar { padding: 0.625rem 1rem; }
   .page { padding: 0.5rem 1rem 3rem; }
+  // Liquid Glass on a phone: navigation floats at the bottom, so pages leave room for it.
+  [data-material='liquid'] .page { padding-bottom: 7rem; }
 }
 
 // Accessibility signals.
 @media (prefers-reduced-motion: reduce) {
+  :root { --press: 1 !important; }
   *, *::before, *::after { transition-property: opacity, color, background-color !important; animation: none !important; }
   .btn:active { transform: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+// Reduce Transparency: every material becomes solid, whichever look and appearance is on.
+// (!important because these must beat the per-look tokens above.)
 @media (prefers-reduced-transparency: reduce) {
-  :root { --material: var(--bg); --material-heavy: var(--bg-grouped); }
-  .toolbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  :root {
+    --material: var(--surface-solid) !important;
+    --material-heavy: var(--surface-solid) !important;
+    --surface: var(--surface-solid) !important;
+    --glass: var(--surface-solid) !important;
+    --edge-wash: var(--bg) !important;
+  }
+  .toolbar, .toolbar::after, .search-field, .btn { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 }
 @media (prefers-contrast: more) {
   :root { --separator: rgba(60, 60, 67, 0.45); --label-2: rgba(60, 60, 67, 0.85); --fill: rgba(118, 118, 128, 0.22); }
-  .list { box-shadow: inset 0 0 0 1px var(--separator); }
+  :root { --glass-edge: inset 0 0 0 1px var(--separator) !important; --list-edge: inset 0 0 0 1px var(--separator) !important; }
 }

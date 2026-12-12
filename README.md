@@ -2,10 +2,31 @@
 
 Search inside your audio and video recordings in plain language.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/search-dark.png">
+    <img src="docs/screenshots/search-light.png" width="100%" alt="Napoleon search: the question &quot;how fast is search now&quot; returns timestamped moments from four recordings, best match first">
+  </picture>
+</p>
+
 Upload a recording. Napoleon transcribes it with Whisper, indexes the transcript as vectors in
 PostgreSQL/pgvector, and answers queries like *"when did we talk about the Q3 budget?"* with the
 exact moments: **`00:00:31` in `meeting.mp4` — "Now let us talk about the Q3 budget…"**. Clicking a
 result opens the player at that timestamp.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/player-dark.png">
+    <img src="docs/screenshots/player-light.png" width="49%" alt="Player: playback starts at the matching sentence, and the transcript follows along with the query's words highlighted">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/library-dark.png">
+    <img src="docs/screenshots/library-light.png" width="49%" alt="Library: every recording with its length, status and actions">
+  </picture>
+</p>
+<p align="center">
+  <sub><b>Player</b>: starts at the moment it was said; the transcript follows along &nbsp;·&nbsp; <b>Library</b>: every recording, its status and how much is searchable</sub>
+</p>
 
 ```
  ┌───────────┐   /api    ┌──────────────┐  HTTP   ┌───────────────────────┐
